@@ -13,6 +13,7 @@ export default function BillPaymentApp() {
   const isWarehouse = !!warehouseId;
   const storeName = params.get("storeName") || (isWarehouse ? "your warehouse" : "your store");
   const lockedAmount = Number(params.get("amount")) || 0;
+  const invoiceNo = (params.get("invoice") || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);   // the invoice this payment is for (from the invoice email)
   // Breakdown travels as base64-encoded JSON in the link, exactly the
   // same line items shown in the reminder email — not re-fetched from
   // the store's current live billing data, since that could have
@@ -68,6 +69,7 @@ export default function BillPaymentApp() {
           storeId,
           warehouseId,
           storeName,
+          invoiceNo,
           customerEmail: email.trim(),
           amount: lockedAmount,
           breakdown,
@@ -112,7 +114,8 @@ export default function BillPaymentApp() {
           {!done ? (
             <>
               <h2 style={{ margin: "0 0 4px", fontSize: 19 }}>Pay Your Bill</h2>
-              <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 20 }}>For <b>{storeName}</b></p>
+              <p style={{ color: "#6b7280", fontSize: 13, marginBottom: invoiceNo ? 6 : 20 }}>For <b>{storeName}</b></p>
+              {invoiceNo && <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 20 }}>Invoice No. <b style={{ color: "#111" }}>{invoiceNo}</b></p>}
 
               <div style={{ background: "#f5f3ff", border: "1px solid #e0e7ff", borderRadius: 12, padding: 18, marginBottom: 22 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#6b7280", textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 10 }}>Amount Due</div>

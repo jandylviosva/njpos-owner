@@ -86,6 +86,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   const { storeId, warehouseId, storeName, customerEmail, amount, breakdown, screenshotBase64 } = req.body || {};
+  const invoiceNo = String(req.body?.invoiceNo || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
   const isWarehouse = !!warehouseId;
 
   if (!customerEmail || !/\S+@\S+\.\S+/.test(customerEmail)) {
@@ -116,8 +117,14 @@ export default async function handler(req, res) {
     notes: notesLines || null,
     screenshot_url: screenshotPath,
     status: "pending",
+    ...(invoiceNo ? { invoice_no: invoiceNo } : {}),     // the payment is recorded against the invoice (column: supabase-invoices.sql, dev console repo)
   };
   let createRes = await supaTable("payment_records", "", { method: "POST", body: JSON.stringify([record]) });
+  if (!createRes.ok && invoiceNo) {
+    // supabase-invoices.sql hasn't been run yet: keep the payment, with the invoice number in the notes
+    const { invoice_no, ...rest } = record;
+    createRes = await supaTable("payment_records", "", { method: "POST", body: JSON.stringify([{ ...rest, notes: `Invoice ${invoiceNo}\n${notesLines || ""}`.trim() }]) });
+  }
   if (!createRes.ok && isWarehouse) {
     // supabase-warehouse-payments.sql (dev console repo) hasn't been run yet: keep the payment, marked in the notes
     const { warehouse_id, ...rest } = record;
